@@ -1,13 +1,9 @@
-//this where nodejs server will be connected to razorpay instance
-const razorpay = require('razorpay');
-const dotenv = require('dotenv');
-dotenv.config();
+// razorpay.js
+const Razorpay = require('razorpay');
 
-const createRazorpayInstance = () => {
-    return new razorpay({
-        key_id: process.env.RAZORPAY_KEY_ID,
-        key_secret: process.env.RAZORPAY_KEY_SECRET,
-    });
-}
-module.exports = createRazorpayInstance;
- 
+const razorpay = new Razorpay({
+  key_id: process.env.RAZORPAY_KEY_ID,
+  key_secret: process.env.RAZORPAY_KEY_SECRET
+});
+
+module.exports = razorpay;

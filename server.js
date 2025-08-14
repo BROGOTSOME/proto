@@ -24,6 +24,70 @@ app.use(cookieParser());
 app.set('view engine', 'ejs');
 
 // ------------------ ROUTES ------------------
+// razorpay.js
+
+const razorpay = require('./config/razorpay.config.js');    
+//backend route for creating a Razorpay order
+app.post('/create-order/:pictureId', protect, async (req, res) => {
+  try {
+    const pic = await Picture.findById(req.params.pictureId);
+    if (!pic) return res.status(404).json({ error: 'Picture not found' });
+
+    const order = await razorpay.orders.create({
+      amount: pic.price * 100, // amount in paise
+      currency: 'INR',
+      receipt: `receipt_${Date.now()}`,
+      notes: {
+        userId: req.user.id,
+        pictureId: req.params.pictureId
+      }
+    });
+
+    res.json({
+      id: order.id,
+      amount: order.amount,
+      currency: order.currency,
+      keyId: process.env.RAZORPAY_KEY_ID
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to create order' });
+  }
+});
+// Create Razorpay order
+   
+//orderverfication
+const crypto = require('crypto');
+
+app.post('/verify-payment', protect, async (req, res) => {
+  try {
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, pictureId } = req.body;
+
+    const body = razorpay_order_id + "|" + razorpay_payment_id;
+
+    const expectedSignature = crypto
+      .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
+      .update(body.toString())
+      .digest('hex');
+
+    if (expectedSignature === razorpay_signature) {
+      await User.updateOne(
+        { _id: req.user.id, pic_own: { $ne: pictureId } },
+        { $push: { pic_own: pictureId } }
+      );
+      return res.json({ success: true });
+    }
+
+    res.json({ success: false });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ success: false });
+  }
+});
+
+
+
+
 
 // Home
 app.get('/', (req, res) => {
@@ -231,6 +295,9 @@ app.post('/buy/:pictureId', protect, async (req, res) => {
     }
   }
 });
+// server.js (snippet)
+
+
 
 
 

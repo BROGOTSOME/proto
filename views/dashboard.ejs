@@ -5,6 +5,7 @@
   <title><%= title || 'Dashboard' %></title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 </head>
 <body class="min-h-screen bg-gray-900 text-white">
   <div class="max-w-6xl mx-auto px-4 py-10">
@@ -91,14 +92,13 @@
                 </div>
               </div>
 
-              <form method="POST" action="/buy/<%= pic._id %>" class="mt-4">
-                <button
-                  type="submit"
-                  class="w-full bg-yellow-500 hover:bg-yellow-600 text-black font-semibold py-2 px-4 rounded"
-                >
-                  Buy
-                </button>
-              </form>
+              <!-- Razorpay Buy Button -->
+              <button
+                onclick="buyPicture('<%= pic._id %>')"
+                class="mt-4 w-full bg-yellow-500 hover:bg-yellow-600 text-black font-semibold py-2 px-4 rounded"
+              >
+                Buy
+              </button>
             </div>
           <% }) %>
         </div>
@@ -107,5 +107,58 @@
       <% } %>
     </section>
   </div>
+
+  <!-- Razorpay Script -->
+  <script>
+    async function buyPicture(pictureId) {
+      try {
+        // Create Razorpay Order
+        const orderRes = await fetch(`/create-order/${pictureId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        const orderData = await orderRes.json();
+        if (orderData.error) {
+          alert(orderData.error);
+          return;
+        }
+
+        const options = {
+          key: orderData.keyId,
+          amount: orderData.amount,
+          currency: orderData.currency,
+          name: "Picture Purchase",
+          description: "Buying your selected picture",
+          order_id: orderData.id,
+          handler: async function (response) {
+            // Verify Payment
+            const verifyRes = await fetch('/verify-payment', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_signature: response.razorpay_signature,
+                pictureId
+              })
+            });
+            const verifyData = await verifyRes.json();
+            if (verifyData.success) {
+              window.location.href = '/dashboard';
+            } else {
+              alert('Payment verification failed');
+            }
+          },
+          theme: { color: "#3399cc" }
+        };
+
+        const rzp = new Razorpay(options);
+        rzp.open();
+      } catch (err) {
+        console.error(err);
+        alert('Something went wrong');
+      }
+    }
+  </script>
 </body>
 </html>
